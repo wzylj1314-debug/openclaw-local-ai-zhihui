@@ -1,0 +1,14 @@
+{
+  "name": "openclaw-local",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Local OpenClaw CLI installation for this workspace.",
+  "scripts": {
+    "openclaw": "openclaw",
+    "local": "powershell -ExecutionPolicy Bypass -File ./openclaw.ps1",
+    "onboard": "powershell -ExecutionPolicy Bypass -File ./onboard.ps1"
+  },
+  "dependencies": {
+    "openclaw": "2026.5.18"
+  }
+}

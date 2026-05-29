@@ -1,0 +1,18 @@
+node_modules/
+*.log
+.env
+.claude/
+
+# Ignore all runtime state by default.
+state/*
+
+# Allow only the knowledge base and agent definitions.
+!state/workspace/
+state/workspace/*
+!state/workspace/v1_0_3/
+!state/workspace/AGENTS.md
+!state/workspace/SOUL.md
+!state/workspace/IDENTITY.md
+!state/workspace/USER.md
+!state/workspace/TOOLS.md
+!state/workspace/HEARTBEAT.md
