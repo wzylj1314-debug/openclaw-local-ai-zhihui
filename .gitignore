@@ -1,5 +1,7 @@
 node_modules/
 *.log
+__pycache__/
+*.pyc
 .env
 .claude/
 
@@ -16,3 +18,10 @@ state/workspace/*
 !state/workspace/USER.md
 !state/workspace/TOOLS.md
 !state/workspace/HEARTBEAT.md
+
+# Screenshot FAQ ingest keeps private DingTalk content out of git.
+scripts/faq-ingest/venv/
+state/workspace/inbox/screenshots/
+state/workspace/inbox/ocr-cache/
+state/workspace/inbox/faq-drafts/
+state/workspace/inbox/faq-ledger.jsonl
