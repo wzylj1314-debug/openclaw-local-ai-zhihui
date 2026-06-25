@@ -503,7 +503,7 @@ async function saveDrafts() {
 }
 
 async function clearDrafts() {
-  if (!confirm("确定清空当天草稿吗？原文件会移入 _trash。")) return;
+  if (!confirm("确定清空当天草稿吗？原文件会移入 _trash。运营看板台账不会自动删除，如需移除请到看板撤回。")) return;
   try {
     await api(`/api/drafts/${encodeURIComponent(draftDate.value)}/clear`, { method: "POST" });
     state.cards = [];
@@ -512,7 +512,7 @@ async function clearDrafts() {
     state.latestBatch = "";
     renderBatchFilter();
     renderCards();
-    saveMessage.textContent = "当天草稿已清空，原文件已移入 _trash。";
+    saveMessage.textContent = "当天草稿已清空，原文件已移入 _trash。运营看板台账不会自动删除，如需移除请到看板按日期筛选后批量撤回。";
   } catch (error) {
     saveMessage.textContent = error.message;
   }

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -17,6 +18,7 @@ from pydantic import BaseModel
 
 from commit import FAQ_TARGET_FILES, commit_many
 from drafts import DraftParseError, read_cards, validate_round_trip, write_cards
+from idspace import ledger_conflicts, next_free, occupied_numbers, parse_formal_id
 from ledger import Ledger
 from pipeline import JobRunner
 
@@ -50,6 +52,10 @@ class ScanPayload(BaseModel):
 
 
 class CommitPayload(BaseModel):
+    ids: list[str]
+
+
+class DeletePayload(BaseModel):
     ids: list[str]
 
 
@@ -113,6 +119,7 @@ def drafts(
 def save_drafts(date_value: str, payload: DraftPayload) -> dict[str, Any]:
     try:
         validate_round_trip(payload.cards)
+        _validate_formal_id_uniqueness(payload.cards)
         cards = ledger.sync_cards(date_value, payload.cards)
         write_cards(_draft_path(date_value), cards)
     except DraftParseError as exc:
@@ -179,7 +186,7 @@ def board_data(
     commit_state: str | None = None,
     q: str | None = None,
 ) -> dict[str, Any]:
-    rows = ledger.load(include_withdrawn=(commit_state in {"全部", "已撤回"}))
+    rows = ledger.load(include_withdrawn=(commit_state == "全部"))
     rows = _filter_board_rows(rows, from_date, to_date, function, file, commit_state, q)
     return {"rows": rows, "stats": _board_stats(rows), "allowed_files": allowed_files()["files"]}
 
@@ -189,6 +196,40 @@ def board_commit(payload: CommitPayload) -> dict[str, Any]:
     if not payload.ids:
         raise HTTPException(status_code=400, detail="ids is required")
     return {"results": commit_many(ROOT, payload.ids)}
+
+
+@app.post("/api/board/delete")
+def board_delete(payload: DeletePayload) -> dict[str, Any]:
+    if not payload.ids:
+        raise HTTPException(status_code=400, detail="ids is required")
+
+    results: list[dict[str, Any]] = []
+    delete_ids: list[str] = []
+    for ledger_id in payload.ids:
+        row = ledger.get(ledger_id)
+        if row is None:
+            results.append({"id": ledger_id, "ok": False, "reason": "台账记录不存在"})
+            continue
+        if row.get("入库状态") == "已入库":
+            results.append({"id": ledger_id, "ok": False, "reason": "已入库记录不能永久删除"})
+            continue
+        delete_ids.append(ledger_id)
+
+    backup_dir = ""
+    if delete_ids:
+        backup_dir = str(_backup_delete_targets(delete_ids))
+        _delete_ledger_history(delete_ids)
+        removed_cards = _delete_draft_cards(delete_ids)
+        for ledger_id in delete_ids:
+            results.append(
+                {
+                    "id": ledger_id,
+                    "ok": True,
+                    "reason": "已永久删除",
+                    "removed_cards": removed_cards.get(ledger_id, 0),
+                }
+            )
+    return {"results": results, "backup": backup_dir}
 
 
 @app.get("/api/next-id")
@@ -202,15 +243,117 @@ def next_id(file: str, prefix: str = "FAQ", feature: str = "") -> dict[str, str]
     feature_code, reason = _resolve_feature_code(feature)
     if not feature_code:
         return {"suggestion": "TODO-ID", "reason": reason or "无法从适用功能映射到功能号"}
-    content = (KB_DIR / file).read_text(encoding="utf-8-sig")
-    pattern = re.compile(rf"(?m)^###\s+{re.escape(prefix)}-{re.escape(feature_code)}-(\d+)[A-Z]?\s*$")
-    numbers = [int(match.group(1)) for match in pattern.finditer(content)]
-    next_number = (max(numbers) + 1) if numbers else 1
+    if not re.match(r"^F\d{2}$", feature_code):
+        return {"suggestion": "TODO-ID", "reason": f"unsupported feature code: {feature_code}"}
+    numbers = occupied_numbers(KB_DIR / file, ledger, prefix, feature_code)
+    numbers |= _draft_numbers(prefix, feature_code)
     return {
-        "suggestion": f"{prefix}-{feature_code}-{next_number:03d}",
+        "suggestion": next_free(prefix, feature_code, numbers),
         "feature_code": feature_code,
         "reason": reason,
     }
+
+
+def _validate_formal_id_uniqueness(cards: list[dict[str, Any]]) -> None:
+    seen: dict[str, str] = {}
+    for card in cards:
+        item_id = str(card.get("建议ID") or "").strip()
+        if not parse_formal_id(item_id):
+            continue
+        title = str(card.get("id_title") or "")
+        if item_id in seen:
+            raise DraftParseError(f"正式ID重复：{item_id}（{seen[item_id]} / {title}）")
+        seen[item_id] = title
+
+    for card in cards:
+        item_id = str(card.get("建议ID") or "").strip()
+        if not parse_formal_id(item_id):
+            continue
+        ledger_id = str(card.get("台账ID") or "").strip()
+        conflicts = ledger_conflicts(ledger, item_id, exclude_ledger_id=ledger_id)
+        if conflicts:
+            conflict = conflicts[0]
+            raise DraftParseError(
+                f"正式ID已被台账其他记录占用：{item_id}（台账ID {conflict.get('台账ID', '')}）"
+            )
+
+
+def _draft_numbers(prefix: str, feature_code: str) -> set[int]:
+    numbers: set[int] = set()
+    for path in DRAFT_DIR.glob("*.md"):
+        try:
+            cards = read_cards(path)
+        except DraftParseError:
+            continue
+        for card in cards:
+            parsed = parse_formal_id(str(card.get("建议ID") or ""))
+            if parsed and parsed.prefix == prefix and parsed.feature == feature_code:
+                numbers.add(parsed.number)
+    return numbers
+
+
+def _backup_delete_targets(delete_ids: list[str]) -> Path:
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_dir = DRAFT_DIR / "_trash" / f"delete-{stamp}"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    if LEDGER_FILE.exists():
+        shutil.copy2(LEDGER_FILE, backup_dir / LEDGER_FILE.name)
+    for path in _draft_paths_with_ledger_ids(set(delete_ids)):
+        shutil.copy2(path, backup_dir / path.name)
+    return backup_dir
+
+
+def _delete_ledger_history(delete_ids: list[str]) -> None:
+    delete_set = set(delete_ids)
+    if not LEDGER_FILE.exists():
+        return
+    kept: list[str] = []
+    for line in LEDGER_FILE.read_text(encoding="utf-8-sig").splitlines():
+        if not line.strip():
+            continue
+        try:
+            raw = json.loads(line)
+        except json.JSONDecodeError:
+            kept.append(line)
+            continue
+        if str(raw.get("台账ID") or "") in delete_set:
+            continue
+        kept.append(line)
+    LEDGER_FILE.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+
+
+def _delete_draft_cards(delete_ids: list[str]) -> dict[str, int]:
+    delete_set = set(delete_ids)
+    removed: dict[str, int] = {ledger_id: 0 for ledger_id in delete_ids}
+    for path in sorted(DRAFT_DIR.glob("*.md")):
+        try:
+            cards = read_cards(path)
+        except DraftParseError:
+            continue
+        next_cards: list[dict[str, Any]] = []
+        changed = False
+        for card in cards:
+            ledger_id = str(card.get("台账ID") or "")
+            if ledger_id in delete_set:
+                removed[ledger_id] = removed.get(ledger_id, 0) + 1
+                changed = True
+                continue
+            next_cards.append(card)
+        if changed:
+            write_cards(path, next_cards)
+    return removed
+
+
+def _draft_paths_with_ledger_ids(ledger_ids: set[str]) -> list[Path]:
+    paths: list[Path] = []
+    for path in sorted(DRAFT_DIR.glob("*.md")):
+        try:
+            cards = read_cards(path)
+        except DraftParseError:
+            continue
+        if any(str(card.get("台账ID") or "") in ledger_ids for card in cards):
+            paths.append(path)
+    return paths
 
 
 @lru_cache(maxsize=1)
@@ -349,8 +492,6 @@ def _filter_board_rows(
             result = [row for row in result if row.get("入库状态") != "已入库"]
         elif commit_state == "已入库":
             result = [row for row in result if row.get("入库状态") == "已入库"]
-        elif commit_state == "已撤回":
-            result = [row for row in result if row.get("状态") == "已撤回"]
     if q:
         needle = q.strip().lower()
         result = [

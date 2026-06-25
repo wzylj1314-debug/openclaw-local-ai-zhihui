@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FAQ 运营看板</title>
-    <link rel="stylesheet" href="/static/style.css?v=20260608-buttons" />
+    <link rel="stylesheet" href="/static/style.css?v=20260624-date-range" />
   </head>
   <body>
     <main class="shell">
@@ -20,8 +20,12 @@
 
       <section class="band">
         <div class="board-filters">
-          <label>开始日期<input id="fromDate" type="date" /></label>
-          <label>结束日期<input id="toDate" type="date" /></label>
+          <label class="date-range-field">日期范围
+            <input id="dateRangeText" type="text" readonly placeholder="选择日期范围" />
+            <input id="fromDate" type="hidden" />
+            <input id="toDate" type="hidden" />
+            <div id="dateRangePicker" class="date-range-picker hidden" aria-label="日期范围选择器"></div>
+          </label>
           <label>适用功能<input id="featureFilter" placeholder="如 AI改款" /></label>
           <label>归属文件<select id="fileFilter"><option value="">全部</option></select></label>
           <label>入库状态
@@ -29,7 +33,6 @@
               <option>待入库</option>
               <option>已入库</option>
               <option>全部</option>
-              <option>已撤回</option>
             </select>
           </label>
           <label>关键词<input id="keywordFilter" placeholder="问题/回答/ID" /></label>
@@ -44,6 +47,7 @@
           <h2>通过项台账</h2>
           <div class="actions">
             <button id="batchCommitBtn" type="button">批量入库</button>
+            <button id="batchDeleteBtn" class="link-danger" type="button">批量删除</button>
           </div>
         </div>
         <div id="boardMessage" class="muted"></div>
@@ -66,6 +70,6 @@
         </div>
       </section>
     </main>
-    <script src="/static/board.js"></script>
+    <script src="/static/board.js?v=20260624-date-range"></script>
   </body>
 </html>

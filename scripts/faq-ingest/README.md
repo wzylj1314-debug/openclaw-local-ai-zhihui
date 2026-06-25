@@ -8,7 +8,7 @@ Start the local-only web UI:
 
 ```powershell
 cd F:\AI智绘客服机器人\openclaw-local
-scripts\faq-ingest\venv\Scripts\python.exe -m uvicorn app:app --app-dir scripts\faq-ingest\web --host 127.0.0.1 --port 8899
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\faq-ingest\start-web.ps1
 ```
 
 Open:
@@ -16,6 +16,15 @@ Open:
 ```text
 http://127.0.0.1:8899
 ```
+
+To expose the workbench to other devices on the same LAN:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\faq-ingest\start-web.ps1 -Lan
+```
+
+LAN mode listens on `0.0.0.0` and prints URLs such as `http://192.168.x.x:8899/`.
+Only use it on a trusted private network because screenshot drafts may contain private chat context.
 
 Use the page to upload screenshots, start extraction, review FAQ cards, scan for sensitive content, and save the draft Markdown. The first-stage web UI does not commit to the knowledge base.
 

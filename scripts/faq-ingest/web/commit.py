@@ -9,6 +9,7 @@ from shutil import which
 from typing import Any
 
 from drafts import read_cards, write_cards
+from idspace import ledger_conflicts
 from ledger import Ledger, now_text
 
 
@@ -52,7 +53,7 @@ def commit_one(root: Path, ledger_id: str) -> dict[str, Any]:
     if record is None:
         return _fail(ledger_id, "台账记录不存在")
 
-    ok, reason = _check_gate(record, kb_dir)
+    ok, reason = _check_gate(record, kb_dir, ledger)
     if not ok:
         return _fail(ledger_id, reason)
 
@@ -74,7 +75,7 @@ def commit_one(root: Path, ledger_id: str) -> dict[str, Any]:
     return {"id": ledger_id, "ok": True, "reason": "已入库", "target": record["归属文件"]}
 
 
-def _check_gate(record: dict[str, str], kb_dir: Path) -> tuple[bool, str]:
+def _check_gate(record: dict[str, str], kb_dir: Path, ledger: Ledger) -> tuple[bool, str]:
     if record.get("状态") != "通过":
         return False, "状态不是通过"
     if record.get("归属文件") not in FAQ_TARGET_FILES:
@@ -92,6 +93,9 @@ def _check_gate(record: dict[str, str], kb_dir: Path) -> tuple[bool, str]:
         return False, "该条需要转人工"
     if record.get("入库状态") == "已入库":
         return False, "该条已经入库"
+    conflicts = ledger_conflicts(ledger, item_id, exclude_ledger_id=record.get("台账ID", ""))
+    if conflicts:
+        return False, f"正式ID 已被台账其他记录占用：{item_id}（台账ID {conflicts[0].get('台账ID', '')}）"
     return True, ""
 
 
