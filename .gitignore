@@ -21,6 +21,7 @@ state/workspace/*
 
 # Screenshot FAQ ingest keeps private DingTalk content out of git.
 scripts/faq-ingest/venv/
+scripts/conversation-analysis/venv/
 state/workspace/inbox/screenshots/
 state/workspace/inbox/ocr-cache/
 state/workspace/inbox/faq-drafts/

@@ -31,9 +31,14 @@ function bindEvents() {
       item.checked = selectAllRows.checked && !item.disabled;
     });
   });
-  dateRangeText?.addEventListener("click", () => {
+  dateRangeText?.addEventListener("click", (event) => {
+    event.stopPropagation();
     renderDateRangePicker();
-    dateRangePicker?.classList.toggle("hidden");
+    dateRangePicker?.classList.remove("hidden");
+  });
+  dateRangeText?.addEventListener("focus", () => {
+    renderDateRangePicker();
+    dateRangePicker?.classList.remove("hidden");
   });
   document.addEventListener("click", (event) => {
     if (!dateRangePicker || !dateRangeText) return;

@@ -11,8 +11,9 @@
 - **知识库路径：** `state\workspace\v1_0_3\`
 
 ## 模型配置
-- **主模型：** qwen/qwen3.5-plus（支持图像）
-- **Fallback 顺序：** qwen/qwen3.6-plus → qwen/kimi-k2.5（均支持图像）
+- **主模型：** apiyi/qwen3.6-flash（API易 OpenAI 兼容网关，支持文本/图像）
+- **Fallback 顺序：** apiyi/gemini-3.5-flash-lite → apiyi/gemini-3.6-flash
+- **API Key：** 通过本机环境变量 `APIYI_API_KEY` 注入，不写入本文件 / 勿入库。
 - **记忆后端：** QMD，searchMode=search，经查询改写 wrapper（`scripts\qmd-rewrite\qmd-rewrite.cmd`）；索引已建立；具体以 `qmd status` / gateway 日志为准。
 
 ## 钉钉连接

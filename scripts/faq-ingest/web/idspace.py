@@ -66,9 +66,7 @@ def ledger_conflicts(
 
 def next_free(prefix: str, feature: str, used: Iterable[int]) -> str:
     occupied = set(used)
-    number = 1
-    while number in occupied:
-        number += 1
+    number = (max(occupied) + 1) if occupied else 1
     return f"{prefix}-{feature}-{number:03d}"
 
 

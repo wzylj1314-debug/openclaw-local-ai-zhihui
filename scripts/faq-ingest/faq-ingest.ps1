@@ -4,7 +4,9 @@
   [switch]$ForceOcr,
   [string]$Date = (Get-Date).ToString("yyyy-MM-dd"),
   [string]$Root = (Resolve-Path "."),
-  [string]$Python = ""
+  [string]$Python = "",
+  [string[]]$InputFiles = @(),
+  [string]$InputManifest = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -161,9 +163,34 @@ function Normalize-DraftText($Text, $Date, $StartNumber, $Batch) {
 function Start-Extract {
   Ensure-Dirs
   $py = Get-Python
-  $images = Get-ChildItem $ScreenshotDir -File |
-    Where-Object { $_.Extension.ToLowerInvariant() -in @(".png", ".jpg", ".jpeg", ".webp", ".bmp") } |
-    Sort-Object Name
+  $requestedFiles = @($InputFiles)
+  if ($InputManifest) {
+    if (-not (Test-Path -LiteralPath $InputManifest -PathType Leaf)) {
+      throw "Input manifest not found: $InputManifest"
+    }
+    $manifest = Get-Content -Raw -Encoding UTF8 $InputManifest | ConvertFrom-Json
+    $requestedFiles = @($manifest.files)
+  }
+
+  if ($requestedFiles.Count -gt 0) {
+    $images = @(
+      foreach ($item in $requestedFiles) {
+        $candidate = "$item"
+        $name = Split-Path $candidate -Leaf
+        if (-not $name) { continue }
+        $path = if ([System.IO.Path]::IsPathRooted($candidate)) { $candidate } else { Join-Path $ScreenshotDir $name }
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+          throw "Screenshot not found: $name (looked in $path)"
+        }
+        Get-Item -LiteralPath $path
+      }
+    ) | Where-Object { $_.Extension.ToLowerInvariant() -in @(".png", ".jpg", ".jpeg", ".webp", ".bmp") } |
+      Sort-Object Name
+  } else {
+    $images = Get-ChildItem $ScreenshotDir -File |
+      Where-Object { $_.Extension.ToLowerInvariant() -in @(".png", ".jpg", ".jpeg", ".webp", ".bmp") } |
+      Sort-Object Name
+  }
 
   if (-not $images) {
     Write-Host "No screenshots found in $ScreenshotDir"
@@ -193,9 +220,8 @@ function Start-Extract {
   if ($scrubbedFiles.Count -eq 0) { throw "No OCR files produced." }
 
   Write-Host "[stage] structure"
-  $ps = Get-PowerShell
-  $draft = & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptDir "structure.ps1") -InputJson $scrubbedFiles.ToArray()
-  if ($LASTEXITCODE -ne 0 -or -not $draft) { throw "FAQ structuring failed." }
+  $draft = & (Join-Path $ScriptDir "structure.ps1") -InputJson @($scrubbedFiles.ToArray())
+  if (-not $draft) { throw "FAQ structuring failed." }
   $draftPath = Join-Path $DraftDir "$Date.md"
   $batch = "RUN-" + (Get-Date).ToString("yyyyMMdd-HHmmss")
   Write-Host "[batch] $batch"

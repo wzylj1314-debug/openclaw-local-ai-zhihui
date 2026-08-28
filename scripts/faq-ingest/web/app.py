@@ -14,11 +14,11 @@ from typing import Any
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from commit import FAQ_TARGET_FILES, commit_many
 from drafts import DraftParseError, read_cards, validate_round_trip, write_cards
-from idspace import ledger_conflicts, next_free, occupied_numbers, parse_formal_id
+from idspace import kb_numbers, ledger_conflicts, next_free, occupied_numbers, parse_formal_id
 from ledger import Ledger
 from pipeline import JobRunner
 
@@ -30,6 +30,7 @@ INBOX_DIR = ROOT / "state" / "workspace" / "inbox"
 SCREENSHOT_DIR = INBOX_DIR / "screenshots"
 DRAFT_DIR = INBOX_DIR / "faq-drafts"
 LEDGER_FILE = INBOX_DIR / "faq-ledger.jsonl"
+UPLOAD_MANIFEST = INBOX_DIR / "faq-last-upload.json"
 KB_DIR = ROOT / "state" / "workspace" / "v1_0_3"
 SCRUB = FAQ_DIR / "scrub.py"
 TERMS = FAQ_DIR / "known-sensitive-terms.txt"
@@ -49,6 +50,11 @@ class DraftPayload(BaseModel):
 
 class ScanPayload(BaseModel):
     text: str
+
+
+class ProcessPayload(BaseModel):
+    files: list[str] = Field(default_factory=list)
+    force_ocr: bool = False
 
 
 class CommitPayload(BaseModel):
@@ -81,12 +87,20 @@ async def upload(files: list[UploadFile] = File(...)) -> dict[str, Any]:
         target = _dedupe_path(SCREENSHOT_DIR / safe_name)
         target.write_bytes(await item.read())
         saved.append(target.name)
+    UPLOAD_MANIFEST.write_text(json.dumps({"files": saved}, ensure_ascii=False), encoding="utf-8")
     return {"files": saved}
 
 
 @app.post("/api/process")
-def process(force_ocr: bool = False) -> dict[str, str]:
-    job = runner.start(force_ocr=force_ocr)
+def process(payload: ProcessPayload | None = None, force_ocr: bool = False) -> dict[str, str]:
+    selected_files = payload.files if payload else []
+    if not selected_files and UPLOAD_MANIFEST.exists():
+        try:
+            selected_files = json.loads(UPLOAD_MANIFEST.read_text(encoding="utf-8")).get("files", [])
+        except (OSError, json.JSONDecodeError):
+            selected_files = []
+    selected_force_ocr = payload.force_ocr if payload else force_ocr
+    job = runner.start(force_ocr=selected_force_ocr, input_files=selected_files)
     return {"job_id": job.id}
 
 
@@ -119,6 +133,7 @@ def drafts(
 def save_drafts(date_value: str, payload: DraftPayload) -> dict[str, Any]:
     try:
         validate_round_trip(payload.cards)
+        _repair_conflicting_formal_ids(payload.cards)
         _validate_formal_id_uniqueness(payload.cards)
         cards = ledger.sync_cards(date_value, payload.cards)
         write_cards(_draft_path(date_value), cards)
@@ -276,6 +291,43 @@ def _validate_formal_id_uniqueness(cards: list[dict[str, Any]]) -> None:
             raise DraftParseError(
                 f"正式ID已被台账其他记录占用：{item_id}（台账ID {conflict.get('台账ID', '')}）"
             )
+
+
+def _repair_conflicting_formal_ids(cards: list[dict[str, Any]]) -> None:
+    used_by_namespace: dict[tuple[str, str], set[int]] = {}
+    seen_ids: set[str] = set()
+
+    def used_numbers(prefix: str, feature: str, file_name: str) -> set[int]:
+        namespace = (prefix, feature)
+        if namespace not in used_by_namespace:
+            kb_file = KB_DIR / file_name if file_name else KB_DIR / ""
+            used_by_namespace[namespace] = occupied_numbers(kb_file, ledger, prefix, feature) | _draft_numbers(prefix, feature)
+        return used_by_namespace[namespace]
+
+    for card in cards:
+        item_id = str(card.get("建议ID") or "").strip()
+        parsed = parse_formal_id(item_id)
+        if not parsed:
+            continue
+
+        file_name = str(card.get("归属文件") or "").strip()
+        ledger_id = str(card.get("台账ID") or "").strip()
+        namespace_used = used_numbers(parsed.prefix, parsed.feature, file_name)
+        conflicts_ledger = ledger_conflicts(ledger, item_id, exclude_ledger_id=ledger_id)
+        conflicts_kb = parsed.number in kb_numbers(KB_DIR / file_name, parsed.prefix, parsed.feature)
+        conflicts_current = item_id in seen_ids
+
+        if conflicts_ledger or conflicts_kb or conflicts_current:
+            new_id = next_free(parsed.prefix, parsed.feature, namespace_used)
+            card["建议ID"] = new_id
+            new_parsed = parse_formal_id(new_id)
+            if new_parsed:
+                used_by_namespace[(new_parsed.prefix, new_parsed.feature)].add(new_parsed.number)
+            seen_ids.add(new_id)
+            continue
+
+        namespace_used.add(parsed.number)
+        seen_ids.add(item_id)
 
 
 def _draft_numbers(prefix: str, feature_code: str) -> set[int]:

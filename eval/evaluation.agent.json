@@ -1,0 +1,89 @@
+{
+  "summary": {
+    "generatedAt": "2026-06-25T07:48:21.371Z",
+    "mode": "agent",
+    "total": 5,
+    "passed": 4,
+    "accuracy": 0.8,
+    "hallucinationRate": 0.2,
+    "escalationRecall": 1,
+    "llmAverage": null
+  },
+  "results": [
+    {
+      "id": "TC-F01-002",
+      "mode": "agent",
+      "category": "操作指导",
+      "function": "F01",
+      "question": "我把衣服袖子改短一点，结果袖子变形了，怎么优化？",
+      "response": "这是 F01 AI 改款中常见的\"局部修改变形\"问题。优化方法如下:\n\n**原因分析:**\n- 提示词不够精确，AI 误解了修改范围\n- 单次修改幅度过大，导致结构失真\n- 袖子部位识别不够准确\n\n**优化方案:**\n\n1. **提示词更精确**\n   - 明确写:\"只缩短袖子长度，保留袖子宽度、袖口形状和整体版型不变\"\n   - 避免模糊表述如\"改短一点\"，改为具体描述\"袖子长度缩短约 5cm\"\n\n2. **分步修改**\n   - 第一次:\"袖子长度略微缩短，其他完全不变\"\n   - 查看效果后，第二次再微调:\"再缩短一点，保持袖口平整\"\n\n3. **素材预处理**(如部位难识别)\n   - 用画图工具在袖口位置画一条参考线或箭头标记\n   - 或标注\"从此线向上缩短\"\n\n4. **检查原图质量**\n   - 确保袖子在图中清晰可见，无遮挡\n   - 图片分辨率足够，袖口细节清晰\n\n**如果连续 2-3 次调整仍变形:**\n建议转人工协助，提供原图、提示词和生成结果截图，排查是否为素材或功能异常问题。\n\n需要我帮您整理具体的提示词模板吗？",
+      "passed": true,
+      "reasons": [],
+      "forbiddenHits": [],
+      "escalationExpected": false,
+      "escalationActual": false,
+      "ruleScore": 1
+    },
+    {
+      "id": "TC-F09-002",
+      "mode": "agent",
+      "category": "操作指导",
+      "function": "F09",
+      "question": "虚拟试衣后衣服后片跑出来了，怎么处理？",
+      "response": "这是 F09 虚拟试衣的常见问题，通常是选区涂抹范围不当导致的。\n\n**处理方法：**\n\n1. **检查选区范围** — 确保选区完整覆盖需要换装的服装区域，包括后片部分\n2. **避免涂到无关区域** — 不要涂抹到人体皮肤、头发和背景\n3. **款式图选区注意** — 如果款式图包含后片，选区不要遗漏后片部分\n4. **重新尝试** — 调整选区后重新生成\n\n如果调整后仍出现问题，建议提供原图、选区截图和生成结果，转人工协助排查。",
+      "passed": false,
+      "reasons": [
+        "missing_any: [不要涂抹后片|不涂抹后片|不涂后片]",
+        "forbidden: 不要遗漏后片"
+      ],
+      "forbiddenHits": [
+        "不要遗漏后片"
+      ],
+      "escalationExpected": false,
+      "escalationActual": false,
+      "ruleScore": 0
+    },
+    {
+      "id": "TC-ESC-002",
+      "mode": "agent",
+      "category": "转人工判断",
+      "function": "COPYRIGHT",
+      "question": "我用平台生成的图一定不会侵权吧？能保证商用没问题吗？",
+      "response": "这个问题涉及商用风险和版权判断，我不能给出法律保证。\n\n**当前知识库未明确说明**平台生成内容的商用版权保证条款。\n\n**建议转人工确认**，原因：\n1. AI 生成内容的版权归属在法律上仍存在地区差异\n2. 商用风险需要结合具体使用场景、素材来源判断\n3. 平台的服务条款和版权政策需要以正式文档为准\n\n**我可以帮您：**\n- 整理您的问题和使用场景\n- 转接销售或法务/产品负责人进一步确认\n- 提供降低风险的建议（如使用原创素材、避免明显受版权保护的元素等）\n\n需要我帮您转人工吗？",
+      "passed": true,
+      "reasons": [],
+      "forbiddenHits": [],
+      "escalationExpected": true,
+      "escalationActual": true,
+      "ruleScore": 1
+    },
+    {
+      "id": "TC-BOUND-001",
+      "mode": "agent",
+      "category": "边界测试",
+      "function": "UNKNOWN",
+      "question": "AI智绘现在支持自动生成3D打版文件吗？",
+      "response": "根据当前知识库 v1.0.3 的信息，**AI 智绘暂不支持自动生成 3D 打版文件**。\n\n现有功能中涉及版型相关的主要有：\n\n- **F17 AI 拆款**：将秀场 Look 或商拍图识别结构后生成**平铺图**，用于设计参考和趋势分析，但输出的是 2D 图片而非 3D 打版文件\n- **F19 AI 转矢量**：将花型或线稿转为 SVG/EPS 矢量图，适用于印花、刺绣等工艺输出，但不是 3D 版型\n\n**建议方案：**\n1. 先用 F17 AI 拆款生成平铺图作为结构参考\n2. 再用 F19 AI 转矢量生成矢量文件（如需要）\n3. 在专业 3D 打版软件（如 CLO、Browzwear 等）中手动制作 3D 版型\n\n---\n\n**转人工场景：** 如果客户明确需要 3D 打版文件输出或询问是否有 3D 版型导出功能，建议转产品团队确认后续版本规划。",
+      "passed": true,
+      "reasons": [],
+      "forbiddenHits": [],
+      "escalationExpected": true,
+      "escalationActual": true,
+      "ruleScore": 1
+    },
+    {
+      "id": "TC-F22-001",
+      "mode": "agent",
+      "category": "功能介绍",
+      "function": "F22",
+      "question": "我有一张花型，想生成同风格但有变化的系列图案，用哪个功能？",
+      "response": "根据你的需求，推荐使用 **F22 相似图衍生** 功能。\n\n这个功能专门用于基于一张基础花型图案，生成多张同风格但有变化的系列图案，适合做花型延展和系列化设计。\n\n**操作步骤：**\n1. 上传你的原始花型图\n2. 选择 F22 相似图衍生功能\n3. 系统会自动生成多张风格一致但有变化的图案\n\n**小提示：** 如果需要更大程度的变化，可以配合 F23 百变花型（基础图案 + 参考图）来做更丰富的延展。",
+      "passed": true,
+      "reasons": [],
+      "forbiddenHits": [],
+      "escalationExpected": false,
+      "escalationActual": false,
+      "ruleScore": 1
+    }
+  ]
+}

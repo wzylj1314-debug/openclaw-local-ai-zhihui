@@ -8,6 +8,7 @@ const state = {
   currentStage: "",
   progressPercent: 0,
   elapsedTimer: null,
+  uploadedFiles: [],
   scanTimers: new Map(),
   scanHits: new Map(),
 };
@@ -107,6 +108,7 @@ async function uploadFiles() {
     const form = new FormData();
     files.forEach((file) => form.append("files", file));
     const result = await api("/api/upload", { method: "POST", body: form });
+    state.uploadedFiles = result.files || [];
     setUploadMessage(`已上传：${result.files.join("，")}`);
   } catch (error) {
     setUploadMessage(error.message);
@@ -125,7 +127,11 @@ async function startProcess() {
     setStep("upload", "running");
     updateProgress("upload", "running");
     processMessage.textContent = "";
-    const { job_id } = await api("/api/process", { method: "POST" });
+    const { job_id } = await api("/api/process", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ files: state.uploadedFiles }),
+    });
     pollJob(job_id);
   } catch (error) {
     stopElapsedTimer();

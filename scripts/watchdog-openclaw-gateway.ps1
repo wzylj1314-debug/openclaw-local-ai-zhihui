@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'SilentlyContinue'
 
-$Root = 'F:\AI智绘客服机器人\openclaw-local'
-$Node = 'E:\node\node.exe'
+$Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$Node = if ($env:OPENCLAW_NODE_PATH) { $env:OPENCLAW_NODE_PATH } else { 'node.exe' }
 $OpenClaw = Join-Path $Root 'node_modules\openclaw\dist\index.js'
 $StateDir = Join-Path $Root 'state'
 $ConfigPath = Join-Path $StateDir 'openclaw.json'
@@ -34,6 +34,14 @@ foreach ($procId in $procIds) {
 $env:OPENCLAW_STATE_DIR = $StateDir
 $env:OPENCLAW_CONFIG_PATH = $ConfigPath
 $env:OPENCLAW_GATEWAY_PORT = "$Port"
+
+$ProxyUrl = $env:OPENCLAW_PROXY_URL
+if ($ProxyUrl) {
+  if (-not $env:HTTP_PROXY) { $env:HTTP_PROXY = $ProxyUrl }
+  if (-not $env:HTTPS_PROXY) { $env:HTTPS_PROXY = $ProxyUrl }
+  if (-not $env:ALL_PROXY) { $env:ALL_PROXY = $ProxyUrl }
+  if (-not $env:NO_PROXY) { $env:NO_PROXY = 'localhost,127.0.0.1,::1' }
+}
 
 Start-Process `
   -FilePath $Node `

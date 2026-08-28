@@ -4,21 +4,38 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FAQ 运营看板</title>
-    <link rel="stylesheet" href="/static/style.css?v=20260624-date-range" />
+    <link rel="stylesheet" href="/static/style.css?v=20260721-date-picker-visible" />
   </head>
   <body>
-    <main class="shell">
+    <header class="global-header">
+      <a class="global-brand" href="http://127.0.0.1:8900/">AI&#26234;&#32472;&#24037;&#20855;&#24179;&#21488;</a>
+      <nav aria-label="工具导航">
+        <a href="http://127.0.0.1:8900/">&#24037;&#20855;&#24179;&#21488;</a>
+        <a class="active" href="http://127.0.0.1:8899/">FAQ &#24037;&#20316;&#21488;</a>
+        <a href="http://127.0.0.1:8910/">&#23458;&#25143;&#23545;&#35805;&#20998;&#26512;</a>
+      </nav>
+    </header>
+    <div class="faq-app">
+      <aside class="faq-sidebar">
+        <div class="faq-brand">
+          <h1>FAQ &#24037;&#20316;&#21488;</h1>
+        </div>
+        <nav class="faq-nav" aria-label="FAQ ????">
+          <a href="/">&#25130;&#22270;&#24037;&#20316;&#21488;</a>
+          <a class="active" href="/board">&#36816;&#33829;&#30475;&#26495;</a>
+        </nav>
+      </aside>
+      <main class="shell">
       <header class="topbar">
         <div>
-          <h1>FAQ 运营看板</h1>
-          <p>只看通过项，跟踪待入库、已入库和功能反馈分布。</p>
+          <h1>FAQ &#36816;&#33829;&#30475;&#26495;</h1>
         </div>
         <div class="top-actions">
           <a class="link-button" href="/">返回审核页</a>
         </div>
       </header>
 
-      <section class="band">
+      <section class="band filter-band">
         <div class="board-filters">
           <label class="date-range-field">日期范围
             <input id="dateRangeText" type="text" readonly placeholder="选择日期范围" />
@@ -69,7 +86,8 @@
           </table>
         </div>
       </section>
-    </main>
-    <script src="/static/board.js?v=20260624-date-range"></script>
+      </main>
+    </div>
+    <script src="/static/board.js?v=20260721-date-picker-visible"></script>
   </body>
 </html>

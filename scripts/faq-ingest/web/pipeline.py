@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import json
 import subprocess
 import threading
 import uuid
@@ -25,6 +26,7 @@ class Job:
     status: str = "running"
     message: str = ""
     draft_date: str = field(default_factory=lambda: date.today().isoformat())
+    input_files: list[str] = field(default_factory=list)
     batch: str = ""
     ocr_tile: int = 0
     ocr_tiles: int = 0
@@ -37,6 +39,7 @@ class Job:
             "status": self.status,
             "message": self.message,
             "draft_date": self.draft_date,
+            "input_files": self.input_files,
             "batch": self.batch,
             "ocr_tile": self.ocr_tile,
             "ocr_tiles": self.ocr_tiles,
@@ -50,7 +53,7 @@ class JobRunner:
         self.jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
 
-    def start(self, force_ocr: bool = False) -> Job:
+    def start(self, force_ocr: bool = False, input_files: list[str] | None = None) -> Job:
         # Single-flight: if a run is already in progress, attach to it instead of
         # starting a second concurrent pipeline over the same screenshots folder
         # (double-click / double web server would otherwise duplicate drafts).
@@ -58,7 +61,7 @@ class JobRunner:
             for existing in self.jobs.values():
                 if existing.status == "running":
                     return existing
-            job = Job(id=uuid.uuid4().hex)
+            job = Job(id=uuid.uuid4().hex, input_files=list(input_files or []))
             self.jobs[job.id] = job
         thread = threading.Thread(target=self._run, args=(job.id, force_ocr), daemon=True)
         thread.start()
@@ -81,9 +84,26 @@ class JobRunner:
 
         ps = which("pwsh") or which("powershell") or "powershell"
         script = self.root / "scripts" / "faq-ingest" / "faq-ingest.ps1"
-        cmd = [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Date", job.draft_date]
+        cmd = [
+            ps,
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(script),
+            "-Root",
+            str(self.root),
+            "-Date",
+            job.draft_date,
+        ]
         if force_ocr:
             cmd.append("-ForceOcr")
+        if job.input_files:
+            manifest_dir = self.root / "state" / "workspace" / "inbox" / "process-manifests"
+            manifest_dir.mkdir(parents=True, exist_ok=True)
+            manifest_path = manifest_dir / f"{job.id}.json"
+            manifest_path.write_text(json.dumps({"files": job.input_files}, ensure_ascii=False), encoding="utf-8")
+            cmd.extend(["-InputManifest", str(manifest_path)])
 
         output: list[str] = []
         try:
